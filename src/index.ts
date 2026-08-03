@@ -27,6 +27,8 @@
 import fs from "node:fs"
 import path from "node:path"
 
+import type { Hono } from "hono"
+import type { H } from "hono/types"
 import type { ModuleNode, Plugin } from "vite"
 
 import { buildRouteEntries } from "./parse"
@@ -116,6 +118,30 @@ export function honoFileRoutes(options: FileRoutesOptions = {}): Plugin {
       ctx.server.ws.send({ type: "full-reload" })
       return []
     },
+  }
+}
+
+/**
+ * 一条可注册到 Hono 的路由：与 virtual:routes 导出的路由表结构一致。
+ */
+export interface RouteRegistration {
+  method: string
+  path: string
+  handlers: H[]
+}
+
+/**
+ * 把虚拟模块导出的路由表一次性注册到 Hono 应用。
+ *
+ * 与手写循环等价：
+ * ```ts
+ * for (const { method, path, handlers } of routes) app.on(method, path, ...handlers)
+ * ```
+ * 需要自定义注册方式（改 path、插中间件、按前缀过滤等）时，仍可直接遍历 `routes`。
+ */
+export function registerRoutes(app: Hono, routes: readonly RouteRegistration[]): void {
+  for (const { method, path, handlers } of routes) {
+    app.on(method, path, ...(handlers as [H]))
   }
 }
 

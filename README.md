@@ -4,7 +4,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/vite-plugin-hono-file-route)](https://npmx.dev/package/vite-plugin-hono-file-route)
 [![npm license](https://img.shields.io/npm/l/vite-plugin-hono-file-route)](https://npmx.dev/package/vite-plugin-hono-file-route)
 
-Vite 插件：按文件名约定把 `routes` 目录编译为 Hono 路由表。在构建期扫描路由文件，把文件名解析为 HTTP 方法与路径，生成虚拟模块 `virtual:routes`，应用只需一次循环即可注册全部路由。专为 Hono 后端（含 Cloudflare Workers / Bun / Node 环境）设计。
+Vite 插件：按文件名约定把 `routes` 目录编译为 Hono 路由表。在构建期扫描路由文件，把文件名解析为 HTTP 方法与路径，生成虚拟模块 `virtual:routes`，应用通过 `registerRoutes` 一行注册全部路由。专为 Hono 后端（含 Cloudflare Workers / Bun / Node 环境）设计。
 
 ```ts
 // src/routes/user.[id].GET.ts
@@ -12,14 +12,13 @@ export default (c: Context) => c.json({ id: c.req.param("id") })
 ```
 
 ```ts
-// index.ts — 注册全部路由只需一个循环
+// index.ts — 注册全部路由只需一行
 import { Hono } from "hono"
+import { registerRoutes } from "vite-plugin-hono-file-route"
 import { routes } from "virtual:routes"
 
 const app = new Hono()
-for (const { method, path, handlers } of routes) {
-  app.on(method, path, ...handlers)
-}
+registerRoutes(app, routes)
 ```
 
 ## 特性
@@ -30,6 +29,7 @@ for (const { method, path, handlers } of routes) {
 - **确定性排序**：静态段优先于动态段（逐段打分 + 字典序兜底），不依赖文件遍历顺序，避免动态路由遮蔽静态路由
 - **HMR**：路由文件增删改时自动使虚拟模块失效并触发刷新，dev 模式下改路由无需重启
 - **零运行时依赖**：本体无 dependencies，仅要求 `vite` 与 `hono` 作为 peer
+- **`registerRoutes` 一行注册**：内置辅助函数把 `virtual:routes` 批量注册到 Hono，开箱即用；需要自定义（改 path、插中间件）时仍可直接遍历 `routes`
 - **纯函数核心**：解析逻辑与 Vite 解耦（`src/parse.ts`），可独立测试与复用
 
 ## 安装
@@ -53,10 +53,10 @@ npm i hono
 ```ts
 // vite.config.ts
 import { defineConfig } from "vite"
-import { honoFileRoute } from "vite-plugin-hono-file-route"
+import { honoFileRoutes } from "vite-plugin-hono-file-route"
 
 export default defineConfig({
-  plugins: [honoFileRoute()],
+  plugins: [honoFileRoutes()],
 })
 ```
 
@@ -84,15 +84,41 @@ export default (c: Context) => c.text(c.req.raw.url) // 通配内容需自行解
 ```ts
 // src/index.ts
 import { Hono } from "hono"
+import { registerRoutes } from "vite-plugin-hono-file-route"
 import { routes } from "virtual:routes"
 
 const app = new Hono()
+registerRoutes(app, routes)
 
+export default app
+```
+
+`registerRoutes` 与下面的手动循环等价：
+
+```ts
 for (const { method, path, handlers } of routes) {
   app.on(method, path, ...handlers)
 }
+```
 
-export default app
+### 自定义注册（手动循环）
+
+`routes` 是普通数组，注册前可以任意变换——自动注册函数无法覆盖的场景都可以直接写循环：
+
+```ts
+// 全局加前缀
+for (const { method, path, handlers } of routes) {
+  app.on(method, `/api${path}`, ...handlers)
+}
+
+// 按前缀过滤并插入前置中间件
+for (const { method, path, handlers } of routes) {
+  if (path.startsWith("/todo")) {
+    app.on(method, path, requireScope("todo:write"), ...handlers)
+  } else {
+    app.on(method, path, ...handlers)
+  }
+}
 ```
 
 ## 文件名语法
@@ -139,7 +165,7 @@ interface FileRoutesOptions {
 
 ```ts
 // 自定义目录与虚拟模块 id
-honoFileRoute({
+honoFileRoutes({
   dir: "server/api",
   virtualModuleId: "virtual:api-routes",
 })
