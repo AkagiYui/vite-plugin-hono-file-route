@@ -42,6 +42,11 @@ export interface FileRoutesOptions {
 const DEFAULT_DIR = "src/routes"
 const DEFAULT_VIRTUAL_MODULE_ID = "virtual:routes"
 
+/** 路径转正斜杠（Windows 下 path.resolve 会返回反斜杠，在 import 字符串里会被当作转义符） */
+function toPosixPath(p: string): string {
+  return p.replace(/\\/g, "/")
+}
+
 function collectRouteFiles(dir: string, baseDir = dir): string[] {
   const entries = fs.readdirSync(dir, { withFileTypes: true })
   const files: string[] = []
@@ -91,7 +96,8 @@ export function honoFileRoutes(options: FileRoutesOptions = {}): Plugin {
       // 解析 → 校验（重复/非法路径）→ 排序，任何错误都会在构建期暴露
       const routes = buildRouteEntries(collectRouteFiles(routesDir))
 
-      const imports = routes.map((r, i) => `import r${i} from "./${dir}/${r.file}"`).join("\n")
+      // 使用绝对路径导入：相对路径在虚拟模块（\0virtual:routes）中无法被 Vite 6/7 正确解析
+      const imports = routes.map((r, i) => `import r${i} from "${toPosixPath(path.resolve(routesDir, r.file))}"`).join("\n")
       const entries = routes.map((r, i) => `  { method: "${r.method}", path: "${r.path}", handlers: r${i} }`).join(",\n")
 
       return `${imports}\n\nexport const routes = [\n${entries}\n]\n`
