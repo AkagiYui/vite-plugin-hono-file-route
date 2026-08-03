@@ -1,0 +1,60 @@
+{
+  "name": "vite-plugin-hono-file-route",
+  "version": "0.1.0",
+  "description": "Vite 插件：按文件名约定生成 Hono 路由，支持 [id] 参数、路由组、构建期校验与 HMR",
+  "keywords": [
+    "vite",
+    "vite-plugin",
+    "hono",
+    "file-routes",
+    "file-based-routing",
+    "cloudflare",
+    "workers"
+  ],
+  "license": "MIT",
+  "author": "AkagiYui",
+  "packageManager": "pnpm@11.1.2",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs",
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:e2e": "vitest run tests/e2e",
+    "prepublishOnly": "pnpm run build"
+  },
+  "peerDependencies": {
+    "hono": ">=4",
+    "vite": ">=4"
+  },
+  "devDependencies": {
+    "@types/node": "^25.8.0",
+    "hono": "^4.12.0",
+    "tsdown": "^0.22.0",
+    "typescript": "^5.7.0",
+    "vite": "^8.0.0",
+    "vitest": "^4.1.6"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AkagiYui/vite-plugin-hono-file-route"
+  },
+  "homepage": "https://github.com/AkagiYui/vite-plugin-hono-file-route",
+  "bugs": ""
+}
